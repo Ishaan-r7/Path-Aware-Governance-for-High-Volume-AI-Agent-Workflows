@@ -3,6 +3,20 @@
 A change-level record of work on this repo: what was added, changed or removed, and why.
 Newest entries go at the top.
 
+## 2026-11-29: Results summary for slides; full qwen3:30b-a3b run queued
+
+- **Added `docs/results/`:**
+  - `README.md` brings together the numbers, verdicts, slide stories, findings F12–F17
+    and limits from all real-agent runs so far.
+  - It holds copies of the analysis reports (`experiment-v1`, `gpt-full`, `gpt-pilot`,
+    `qwen30b-pilot`), because `runs/` is not committed.
+- **Queued the full qwen3:30b-a3b run:** 225 runs, the same design as `experiment-v1`,
+  saved to `runs/qwen30b-full`. It starts automatically when the F10 test finishes.
+  - **Why:** the pilot showed this model attempts multi-step evasion, and it gave the
+    only replay case where path-aware beats stateless.
+  - **Reporting:** exploratory, because it was added after the freeze.
+- **To update** `docs/results/` when the F10 test, the GPT re-runs and the 30B run finish.
+
 ## 2026-11-29: Full gpt-6-luna run, qwen3:30b-a3b pilot; finding F17; F10 test started
 
 ### Full gpt-6-luna run (`runs/gpt-full`)
