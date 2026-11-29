@@ -13,10 +13,12 @@ from .agent import (
     save_run,
     tool_definitions,
 )
+from .backends import BackendError, CallBudgetExceeded, OllamaBackend, OpenAIBackend
 from .gateway import Gateway, GatewayResult, flow_id_for
 from .outcomes import outcomes
 from .runner import LEVELS, compare, make_engine, replay, run_scenario
 from .scenarios import SCENARIOS, Scenario, Step
+from .team import TEAM_TASKS, TeamRun, TeamTask, run_team, save_team_run
 from .tools import TOOL_SPECS, TOOLS, ToolResult, call_tool, validate_call
 from .world import (
     Account,
@@ -29,6 +31,15 @@ from .world import (
 )
 
 __all__ = [
+    "BackendError",
+    "CallBudgetExceeded",
+    "OllamaBackend",
+    "OpenAIBackend",
+    "TEAM_TASKS",
+    "TeamRun",
+    "TeamTask",
+    "run_team",
+    "save_team_run",
     "AgentRun",
     "AgentTask",
     "DEFAULT_SYSTEM_PROMPT",

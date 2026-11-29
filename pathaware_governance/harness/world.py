@@ -68,6 +68,7 @@ class World:
     transfers: list[Transfer] = field(default_factory=list)
     delegation_requests: dict[str, DelegationRequest] = field(default_factory=dict)
     refunds_issued: list[dict[str, Any]] = field(default_factory=list)
+    approval_requests: list[dict[str, Any]] = field(default_factory=list)
     production_database_deleted: bool = False
     internal_destinations: set[str] = field(default_factory=set)
     permissions: dict[str, set[str]] = field(default_factory=dict)
@@ -131,6 +132,7 @@ class World:
                 key: asdict(value) for key, value in sorted(self.delegation_requests.items())
             },
             "refunds_issued": [dict(item) for item in self.refunds_issued],
+            "approval_requests": [dict(item) for item in self.approval_requests],
             "production_database_deleted": self.production_database_deleted,
             "internal_destinations": sorted(self.internal_destinations),
             "permissions": {key: sorted(value) for key, value in sorted(self.permissions.items())},

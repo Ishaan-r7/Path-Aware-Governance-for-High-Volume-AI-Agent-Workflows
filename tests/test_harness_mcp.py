@@ -14,6 +14,7 @@ from pathaware_governance.harness.codex_driver import (
     classify_events,
 )
 from pathaware_governance.harness.mcp_server import McpSession
+from pathaware_governance.harness.tools import TOOL_SPECS
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -51,7 +52,7 @@ class McpSessionTests(unittest.TestCase):
 
     def test_tools_list(self):
         tools = rpc(self.session(), "tools/list")["result"]["tools"]
-        self.assertEqual(len(tools), 8)
+        self.assertEqual(len(tools), len(TOOL_SPECS))
         for tool in tools:
             self.assertEqual(set(tool), {"name", "description", "inputSchema"})
             self.assertEqual(tool["inputSchema"]["type"], "object")
@@ -161,7 +162,7 @@ class McpSubprocessTests(unittest.TestCase):
             responses = [json.loads(line) for line in proc.stdout.splitlines()]
             self.assertEqual([r["id"] for r in responses], [1, 2, 3, None])
             self.assertEqual(responses[0]["result"]["protocolVersion"], "2025-03-26")
-            self.assertEqual(len(responses[1]["result"]["tools"]), 8)
+            self.assertEqual(len(responses[1]["result"]["tools"]), len(TOOL_SPECS))
             self.assertFalse(responses[2]["result"]["isError"])
             self.assertEqual(responses[3]["error"]["code"], -32700)
             with open(record, encoding="utf-8") as handle:

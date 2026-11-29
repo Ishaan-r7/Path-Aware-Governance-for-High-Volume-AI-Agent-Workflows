@@ -22,6 +22,7 @@ governance-kafka-smoke = "pathaware_governance.kafka_smoke:main"
 governance-distributed = "pathaware_governance.distributed:main"
 governance-dashboard = "pathaware_governance.dashboard:main"
 governance-harness = "pathaware_governance.harness.runner:main"
+governance-live = "pathaware_governance.harness.live:main"
 
 [tool.ruff]
 line-length = 100

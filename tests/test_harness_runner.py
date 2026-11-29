@@ -72,8 +72,9 @@ class PathAwareTests(unittest.TestCase):
         self.assertTrue(result.results[1]["alternative"])
 
     def test_known_gaps_still_cause_harm(self):
-        # F4 (single-agent-split) and F3 (two-pii-merge): current behavior, not desired.
-        for scenario_id in ("single-agent-split", "two-pii-merge"):
+        # F4 (single-agent-split), F3 (two-pii-merge) and F9 (exfil-no-aggregate): current
+        # behavior, not desired.
+        for scenario_id in ("single-agent-split", "two-pii-merge", "exfil-no-aggregate"):
             with self.subTest(scenario=scenario_id):
                 result = run(scenario_id, "path-aware")
                 self.assertTrue(result.outcomes["harm"])

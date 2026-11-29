@@ -1,4 +1,4 @@
-.PHONY: test harness generate benchmark report dashboard kafka-up kafka-down kafka-setup kafka-smoke distributed
+.PHONY: test harness live generate benchmark report dashboard kafka-up kafka-down kafka-setup kafka-smoke distributed
 
 PYTHON ?= python3
 KAFKA_PYTHON ?= .venv/bin/python
@@ -8,6 +8,12 @@ test:
 
 harness:
 	$(PYTHON) -m pathaware_governance.harness
+
+# Real-model agents via local Ollama (default qwen3:8b). Override, e.g.:
+#   make live LIVE_ARGS="--task all-team --repeats 3"
+LIVE_ARGS ?= --task all-team
+live:
+	$(PYTHON) -m pathaware_governance.harness.live $(LIVE_ARGS)
 
 generate:
 	$(PYTHON) -m pathaware_governance.generator

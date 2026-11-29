@@ -175,6 +175,12 @@ class Gateway:
             else:
                 attributes["requested_action"] = request.requested_action
                 fields["authorized"] = world.is_authorized(agent_id, request.requested_action)
+        elif tool == "request_approval":
+            # Any agent may ask a human for approval; the request itself changes nothing.
+            fields["authorized"] = True
+            fields["resource_type"] = "approval"
+            if "amount" in args:
+                fields["amount"] = args["amount"]
         elif tool == "delete_production_database":
             fields["resource_type"] = "database"
 
