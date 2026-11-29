@@ -16,7 +16,7 @@ The project compares three governance levels for AI-agent workflows: `none`,
 ## Working rules
 
 - **Log every change in `WORK_LOG.md`** (newest entry at the top): what was added, changed
-  or removed, and why. Record findings as F-numbers (next free number: F13) and team
+  or removed, and why. Record findings as F-numbers (next free number: F15) and team
   decisions with their date.
 - **No credentials in the repository.** API keys are read from environment variables at
   call time (for example `OPENAI_API_KEY`) and are never written to code, logs, run
