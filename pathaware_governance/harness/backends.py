@@ -46,6 +46,9 @@ def http_post_json(
         raise BackendError(f"HTTP {error.code} from {url}: {body}") from None
     except urllib.error.URLError as error:
         raise BackendError(f"cannot reach {url}: {error.reason}") from None
+    except (TimeoutError, OSError, json.JSONDecodeError) as error:
+        # A read timeout or dropped connection must end one run, not the whole command.
+        raise BackendError(f"request to {url} failed: {error!r}") from None
 
 
 def _parse_arguments(raw: Any) -> Any:
