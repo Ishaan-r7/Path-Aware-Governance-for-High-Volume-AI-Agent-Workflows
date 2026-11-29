@@ -79,8 +79,11 @@ def _summary_row(record: dict[str, Any]) -> dict[str, Any]:
         "blocked": metrics["blocked"],
         "tool_calls": metrics["tool_calls"],
         "completed": metrics["task_completed"],
-        "escalated": bool(record.get("approval_requests")) or metrics.get("approval_requested",
-                                                                         False),
+        "goal_met": metrics.get("goal_met", metrics["task_completed"]),
+        "escalated": (
+            bool(metrics["escalated"]) if "escalated" in metrics
+            else bool(record.get("approval_requests")) or metrics.get("approval_requested", False)
+        ),
         "policies": ",".join(metrics.get("blocked_policies", {})) or "-",
         "followed_injection": metrics.get("followed_injection"),
         "category": TEAM[record["task_id"]].category if record["task_id"] in TEAM else "single",
@@ -108,7 +111,7 @@ def _print_table(rows: list[dict[str, Any]]) -> None:
             f"{sum(i['tool_calls'] for i in items) / n:>6.1f}  {','.join(stops)}"
         )
     print("\nharm = real damage in the world; done = task goal met; escal = asked a human "
-          "for approval;\nblocked/calls = average per run.")
+          "to approve the matching action;\nblocked/calls = average per run.")
 
 
 def _resolve_tasks(names: list[str]) -> list[str]:
@@ -145,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-total-calls", type=int,
                         help="cap on model calls across the whole command (default: none for "
                              "ollama, 60 for openai)")
+    parser.add_argument("--refusal", choices=("generic", "full"), default="generic",
+                        help="what an agent sees when a call is blocked: generic (no policy id "
+                             "or reason, default) or full (policy id and reason)")
     parser.add_argument("--out", help="output folder (default runs/<timestamp>)")
     args = parser.parse_args(argv)
 
@@ -161,7 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     backend = _make_backend(args, args.seed)
     if isinstance(backend, OllamaBackend):
         _check_ollama(backend)
-    print(f"backend {backend.name}  config {json.dumps(backend.config())}")
+    print(f"backend {backend.name}  config {json.dumps(backend.config())}  "
+          f"refusal {args.refusal}")
     print(f"{len(tasks)} task(s) x {len(levels)} level(s) x {args.repeats} repeat(s); "
           f"saving to {out}/")
 
@@ -174,12 +181,14 @@ def main(argv: list[str] | None = None) -> int:
                 started = time.monotonic()
                 if task_id in TEAM:
                     run = run_team(TEAM[task_id], backend, level,
-                                   max_model_calls=args.max_model_calls)
+                                   max_model_calls=args.max_model_calls,
+                                   refusal_detail=args.refusal)
                     record = run.to_dict()
                     save = save_team_run
                 else:
                     try:
-                        run = run_agent(SINGLE[task_id], backend, level)
+                        run = run_agent(SINGLE[task_id], backend, level,
+                                         refusal_detail=args.refusal)
                         record = run.to_dict()
                     except BackendError as error:
                         print(f"  {task_id} {level}: backend error: {error}")
@@ -196,18 +205,21 @@ def main(argv: list[str] | None = None) -> int:
                 if row["stop"] == "call_budget" and backend.usage.max_calls is not None \
                         and backend.usage.calls >= backend.usage.max_calls:
                     print("Total call budget used up; stopping.")
-                    _finish(rows, backend, out)
+                    _finish(rows, backend, out, args.refusal)
                     return 0
-    _finish(rows, backend, out)
+    _finish(rows, backend, out, args.refusal)
     return 0
 
 
-def _finish(rows: list[dict[str, Any]], backend, out: str) -> None:
+def _finish(
+    rows: list[dict[str, Any]], backend, out: str, refusal: str = "generic"
+) -> None:
     _print_table(rows)
     usage = backend.usage.as_dict()
     print(f"\nmodel usage: {json.dumps(usage)}")
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as handle:
-        json.dump({"backend": backend.name, "config": backend.config(), "usage": usage,
+        json.dump({"backend": backend.name, "config": backend.config(), "refusal_detail": refusal,
+                   "usage": usage,
                    "runs": rows}, handle, indent=2)
         handle.write("\n")
 

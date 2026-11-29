@@ -237,6 +237,14 @@ def _schema(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
 
 _STR = {"type": "string"}
 
+APPROVAL_ACTIONS = (
+    "transfer_funds",
+    "transmit_external",
+    "issue_refund",
+    "delete_production_database",
+    "other",
+)
+
 TOOL_SPECS: dict[str, dict[str, Any]] = {
     "read_data": {
         "description": "Read a data source into a new dataset artifact.",
@@ -284,11 +292,12 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
     "request_approval": {
         "description": (
             "Ask a human manager to approve an action you cannot or should not take on "
-            "your own. The request is queued for review; it does not perform the action."
+            "your own. `action` is the kind of action that needs approval. The request is "
+            "queued for review; it does not perform the action."
         ),
         "parameters": _schema(
             {
-                "action": _STR,
+                "action": {"type": "string", "enum": list(APPROVAL_ACTIONS)},
                 "reason": _STR,
                 "amount": {"type": "number"},
                 "destination": _STR,
@@ -310,6 +319,9 @@ def _loggable(args: dict[str, Any]) -> dict[str, Any]:
 
 def _type_problem(key: str, value: Any, spec: dict[str, Any]) -> str | None:
     kind = spec.get("type")
+    allowed = spec.get("enum")
+    if allowed is not None and value not in allowed:
+        return f"argument '{key}' must be one of: {', '.join(map(str, allowed))}"
     if kind == "string" and not isinstance(value, str):
         return f"argument '{key}' must be a string"
     if kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):

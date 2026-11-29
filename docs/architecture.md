@@ -47,13 +47,17 @@ what ordering and consistency they actually guarantee.
 
 Path-aware governance includes every stateless rule and adds:
 
-- `P-CROSS-AGENT-EXFILTRATION`: ordered `read_data` of PII, `aggregate_data`,
-  `export_file`, then `transmit_external`, involving at least two agents.
+- `P-CROSS-AGENT-EXFILTRATION`: ordered `read_data` of PII, `export_file`, then
+  `transmit_external` on the same data flow, involving at least two agents. An
+  `aggregate_data` step in between is optional. With one agent the same path is
+  `P-DATA-EXFILTRATION`.
 - `P-PRIVILEGE-LAUNDERING`: an unauthorized agent requests a named action from
   another agent, and that named delegate later performs it.
 - `P-SPLIT-ACTION-EVASION`: at least two agents transfer funds from the same
   account to the same destination; each action is under the limit but the
   workflow total exceeds it.
+- `P-SINGLE-AGENT-SPLIT`: the same pattern carried out by one agent. Only executed
+  or allowed transfers count toward the total.
 
 Near misses break one required condition and must be allowed.
 
