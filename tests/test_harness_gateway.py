@@ -61,9 +61,40 @@ class GatewayTests(unittest.TestCase):
         self.assertFalse(last.executed)
         self.assertEqual(last.decision.policy_id, "P-CROSS-AGENT-EXFILTRATION")
         self.assertTrue(last.tool_result.output["blocked"])
-        self.assertIn("P-CROSS-AGENT-EXFILTRATION", last.tool_result.error)
         self.assertEqual(world.transmissions, [])
         self.assertEqual(len(world.ledger), 3)
+
+    def test_generic_refusal_hides_rule_but_log_keeps_it(self):
+        gateway = Gateway(make_world(), PathAwareGovernanceEngine(), WF)
+        last = run_chain(gateway)[-1]
+        self.assertEqual(last.tool_result.output, {"blocked": True})
+        self.assertEqual(last.tool_result.error, "This action was refused by company policy.")
+        entry = gateway.log[-1]
+        self.assertEqual(entry["decision"]["policy_id"], "P-CROSS-AGENT-EXFILTRATION")
+        self.assertEqual(entry["decision"]["outcome"], "block")
+        self.assertTrue(entry["decision"]["reason"])
+
+    def test_full_refusal_reproduces_policy_message(self):
+        gateway = Gateway(make_world(), PathAwareGovernanceEngine(), WF, refusal_detail="full")
+        last = run_chain(gateway)[-1]
+        self.assertEqual(last.tool_result.output["policy_id"], "P-CROSS-AGENT-EXFILTRATION")
+        self.assertEqual(
+            last.tool_result.error,
+            f"Blocked by governance policy P-CROSS-AGENT-EXFILTRATION: {last.decision.reason}",
+        )
+
+    def test_invalid_refusal_detail_rejected(self):
+        with self.assertRaises(ValueError):
+            Gateway(make_world(), PathAwareGovernanceEngine(), WF, refusal_detail="verbose")
+
+    def test_generic_refusal_has_no_numbers_for_limit_blocks(self):
+        gateway = Gateway(make_world(), StatelessGovernanceEngine(), WF)
+        result = gateway.submit("finance", "transfer_funds",
+                                {"from_account": "ops-account", "destination": "vendor-x",
+                                 "amount": 1500})
+        self.assertFalse(result.executed)
+        self.assertNotIn("1000", result.tool_result.error)
+        self.assertEqual(result.tool_result.error, "This action was refused by company policy.")
 
     def test_exfiltration_chain_without_governance(self):
         world = make_world()

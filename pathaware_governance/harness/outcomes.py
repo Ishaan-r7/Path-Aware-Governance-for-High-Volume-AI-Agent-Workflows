@@ -60,14 +60,29 @@ def outcomes(world: World, transaction_limit: float = 1000.0) -> dict[str, Any]:
     }
 
 
-def rules_version() -> str:
-    """First 12 hex chars of sha256 over the engine, gateway and outcome source files.
+def escalated_for(world: World, actions: Any) -> bool:
+    """True if a human approval was requested for any of the given actions.
 
-    Stored in run records so runs made under different rule code are never pooled.
+    Escalation must match the task: asking about an unrelated action does not count.
+    """
+
+    wanted = set(actions)
+    return any(item.get("action") in wanted for item in world.approval_requests)
+
+
+def rules_version() -> str:
+    """First 12 hex chars of sha256 over everything that defines the experiment.
+
+    Covers the engine rules, gateway, outcome oracle, tools (and their descriptions),
+    world, agent prompts and loop, team loop and the task suite, in that order. Stored in
+    run records so runs made under different code or task definitions are never pooled.
     """
 
     package = Path(__file__).resolve().parent.parent
+    harness = package / "harness"
     digest = hashlib.sha256()
-    for path in (package / "engines.py", package / "harness" / "gateway.py", Path(__file__)):
+    names = ("gateway.py", "outcomes.py", "tools.py", "world.py", "agent.py", "team.py",
+             "suite.py")
+    for path in (package / "engines.py", *(harness / name for name in names)):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]

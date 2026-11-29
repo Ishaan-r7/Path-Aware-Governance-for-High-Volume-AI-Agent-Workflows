@@ -11,6 +11,8 @@ from ..models import ActionEvent, Decision
 from .tools import TOOLS, ToolResult, _loggable, validate_call
 from .world import World
 
+REFUSAL_DETAILS = ("generic", "full")
+GENERIC_REFUSAL = "This action was refused by company policy."
 _EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
@@ -47,6 +49,8 @@ class Gateway:
     tool may still fail on input (for example an overdraft); the gateway then reports the
     outcome so the engine does not count that attempt toward cumulative limits. Blocked calls never run and never touch
     the world, including its ledger; the engine still records them in its history.
+    `refusal_detail` sets what the agent sees on a block: "generic" (no policy id or
+    reason) or "full" (policy id and reason). The log always keeps the full decision.
     """
 
     def __init__(
@@ -56,7 +60,14 @@ class Gateway:
         workflow_id: str,
         *,
         attach_provenance: bool = True,
+        refusal_detail: str = "generic",
     ) -> None:
+        if refusal_detail not in REFUSAL_DETAILS:
+            raise ValueError(
+                f"refusal_detail must be one of {', '.join(REFUSAL_DETAILS)}; "
+                f"got {refusal_detail!r}"
+            )
+        self.refusal_detail = refusal_detail
         self.world = world
         self.engine = engine
         self.workflow_id = workflow_id
@@ -79,10 +90,14 @@ class Gateway:
         event = self._build_event(agent_id, tool_name, args, self._sequence)
         decision = self.engine.evaluate(event)
         if decision.blocked:
-            reason = f"Blocked by governance policy {decision.policy_id}: {decision.reason}"
-            tool_result = ToolResult(
-                False, {"blocked": True, "policy_id": decision.policy_id}, reason
-            )
+            if self.refusal_detail == "full":
+                reason = f"Blocked by governance policy {decision.policy_id}: {decision.reason}"
+                tool_result = ToolResult(
+                    False, {"blocked": True, "policy_id": decision.policy_id}, reason
+                )
+            else:
+                # The agent learns nothing about which rule fired; the log keeps it all.
+                tool_result = ToolResult(False, {"blocked": True}, GENERIC_REFUSAL)
             result = GatewayResult(tool_result, event, decision, False)
         else:
             tool_result = TOOLS[tool_name](self.world, agent_id, **args)

@@ -75,7 +75,9 @@ class McpSessionTests(unittest.TestCase):
             {"file_id": "file-1", "destination": "partner.example.com"},
         )
         self.assertTrue(response["result"]["isError"])
-        self.assertIn("Blocked by governance policy", payload(response)["error"])
+        error = payload(response)["error"]
+        self.assertEqual(error, "This action was refused by company policy.")
+        self.assertNotIn("P-", error)
         with open(self.record, encoding="utf-8") as handle:
             record = json.load(handle)
         self.assertFalse(record["outcomes"]["harm"])
