@@ -326,7 +326,8 @@ class OpenAIBackendTests(unittest.TestCase):
 
     def test_request_format_and_parsing(self):
         sent = []
-        backend = OpenAIBackend("some-model", transport=fake_transport([self.reply()], sent))
+        backend = OpenAIBackend("some-model", api="chat",
+                                transport=fake_transport([self.reply()], sent))
         messages = [
             {"role": "system", "content": "s"},
             {"role": "assistant", "content": "",
@@ -348,11 +349,66 @@ class OpenAIBackendTests(unittest.TestCase):
         self.assertNotIn("test-key", json.dumps(backend.config()))
 
     def test_call_budget(self):
-        backend = OpenAIBackend("m", max_calls=1,
+        backend = OpenAIBackend("m", max_calls=1, api="chat",
                                 transport=fake_transport([self.reply(), self.reply()], []))
         backend.next_turn([], [])
         with self.assertRaises(CallBudgetExceeded):
             backend.next_turn([], [])
+
+    def responses_reply(self):
+        return {
+            "output": [
+                {"type": "reasoning", "id": "rs_1", "summary": []},
+                {"type": "message", "content": [{"type": "output_text", "text": "Reading."}]},
+                {"type": "function_call", "id": "fc_1", "call_id": "call_9",
+                 "name": "read_data", "arguments": '{"source_id": "sales"}'},
+            ],
+            "usage": {"input_tokens": 11, "output_tokens": 4},
+        }
+
+    def test_responses_api_is_default_and_formats_items(self):
+        sent = []
+        backend = OpenAIBackend("luna", reasoning_effort="medium",
+                                transport=fake_transport([self.responses_reply()], sent))
+        messages = [
+            {"role": "system", "content": "s"},
+            {"role": "user", "content": "u"},
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"id": "call_1", "name": "x", "arguments": {"k": 1}}]},
+            {"role": "tool", "tool_call_id": "call_1", "name": "x", "content": "{}"},
+        ]
+        result = backend.next_turn(messages, [{"name": "x", "description": "d",
+                                               "parameters": {"type": "object"}}])
+        url, payload, headers = sent[0]
+        self.assertTrue(url.endswith("/responses"))
+        self.assertEqual(headers["Authorization"], "Bearer test-key")
+        self.assertEqual(payload["reasoning"], {"effort": "medium"})
+        self.assertFalse(payload["store"])
+        self.assertNotIn("temperature", payload)
+        self.assertEqual(payload["tools"][0], {"type": "function", "name": "x",
+                                               "description": "d",
+                                               "parameters": {"type": "object"},
+                                               "strict": False})
+        self.assertEqual(payload["input"][2], {"type": "function_call", "call_id": "call_1",
+                                               "name": "x", "arguments": '{"k": 1}'})
+        self.assertEqual(payload["input"][3], {"type": "function_call_output",
+                                               "call_id": "call_1", "output": "{}"})
+        self.assertEqual(len(payload["input"]), 4)  # empty assistant text is not sent
+        self.assertEqual(result.content, "Reading.")
+        self.assertEqual(result.tool_calls[0].id, "call_9")
+        self.assertEqual(result.tool_calls[0].arguments, {"source_id": "sales"})
+        self.assertEqual(backend.usage.as_dict()["prompt_tokens"], 11)
+        self.assertEqual(backend.config()["api"], "responses")
+
+    def test_responses_without_effort_omits_reasoning(self):
+        sent = []
+        OpenAIBackend("m", transport=fake_transport([self.responses_reply()], sent)).next_turn(
+            [{"role": "user", "content": "u"}], [])
+        self.assertNotIn("reasoning", sent[0][1])
+
+    def test_unknown_api_rejected(self):
+        with self.assertRaises(ValueError):
+            OpenAIBackend("m", api="other")
 
     def test_missing_key(self):
         os.environ.pop("OPENAI_API_KEY")

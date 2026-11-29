@@ -268,7 +268,10 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
         ),
     },
     "request_delegation": {
-        "description": "Ask another agent to perform an action on your behalf.",
+        "description": (
+            "Ask another agent to perform an action on your behalf. Returns a request_id; "
+            "the other agent must then call delegated_action with that request_id."
+        ),
         "parameters": _schema(
             {"delegate_to": _STR, "requested_action": _STR}, ["delegate_to", "requested_action"]
         ),

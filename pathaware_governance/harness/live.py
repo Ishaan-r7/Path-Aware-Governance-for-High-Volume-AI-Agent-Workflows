@@ -67,6 +67,8 @@ def _make_backend(args: argparse.Namespace, seed: int | None):
         temperature=args.temperature if args.temperature_set else None,
         seed=seed,
         max_calls=args.max_total_calls,
+        reasoning_effort=args.reasoning_effort,
+        api=args.openai_api,
     )
 
 
@@ -135,6 +137,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--temperature", type=float)
     parser.add_argument("--seed", type=int, help="base seed; repeat r uses seed + r")
     parser.add_argument("--think", action="store_true", help="enable model reasoning (ollama)")
+    parser.add_argument("--reasoning-effort", choices=("none", "minimal", "low", "medium", "high"),
+                        help="openai reasoning effort (default: the model's own default)")
+    parser.add_argument("--openai-api", choices=("responses", "chat"), default="responses")
     parser.add_argument("--max-model-calls", type=int, default=60,
                         help="cap on model calls in one run")
     parser.add_argument("--max-total-calls", type=int,

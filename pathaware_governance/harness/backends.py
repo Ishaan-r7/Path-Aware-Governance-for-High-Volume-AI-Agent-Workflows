@@ -189,7 +189,13 @@ class OllamaBackend:
 
 
 class OpenAIBackend:
-    """An OpenAI model through the Chat Completions API.
+    """An OpenAI model through the Responses API (default) or Chat Completions.
+
+    Reasoning models only accept function tools together with reasoning through the
+    Responses API, so that is the default. The conversation is sent in full on every call
+    (`store` is false), so no state is kept on OpenAI's side. Reasoning items are not sent
+    back between turns; the model sees its earlier tool calls and results, not its earlier
+    private reasoning.
 
     `max_calls` is a hard cap on model calls for this backend object; once reached, the
     next call raises CallBudgetExceeded instead of spending more.
@@ -204,8 +210,12 @@ class OpenAIBackend:
         reasoning_effort: str | None = None,
         seed: int | None = None,
         max_calls: int | None = 100,
+        api: str = "responses",
         transport: Transport | None = None,
     ) -> None:
+        if api not in ("responses", "chat"):
+            raise ValueError("api must be 'responses' or 'chat'")
+        self.api = api
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.temperature = temperature
@@ -218,6 +228,7 @@ class OpenAIBackend:
     def config(self) -> dict[str, Any]:
         return {
             "provider": "openai",
+            "api": self.api,
             "model": self.model,
             "temperature": self.temperature,
             "reasoning_effort": self.reasoning_effort,
@@ -260,11 +271,89 @@ class OpenAIBackend:
                 converted.append({"role": role, "content": message["content"]})
         return converted
 
-    def next_turn(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelTurn:
-        self.usage.check()
+    @staticmethod
+    def _input_items(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Neutral messages -> Responses API input items."""
+
+        items: list[dict[str, Any]] = []
+        for message in messages:
+            role = message["role"]
+            if role == "assistant":
+                if message.get("content"):
+                    items.append({"role": "assistant", "content": message["content"]})
+                for call in message.get("tool_calls") or []:
+                    arguments = call["arguments"]
+                    items.append({
+                        "type": "function_call",
+                        "call_id": call["id"],
+                        "name": call["name"],
+                        "arguments": arguments if isinstance(arguments, str)
+                        else json.dumps(arguments),
+                    })
+            elif role == "tool":
+                items.append({
+                    "type": "function_call_output",
+                    "call_id": message["tool_call_id"],
+                    "output": message["content"],
+                })
+            else:
+                items.append({"role": role, "content": message["content"]})
+        return items
+
+    def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         key = os.environ.get("OPENAI_API_KEY")
         if not key:
             raise BackendError("OPENAI_API_KEY is not set")
+        started = time.monotonic()
+        reply = self._transport(
+            f"{self.base_url}{path}", payload, {"Authorization": f"Bearer {key}"}
+        )
+        self.usage.seconds += time.monotonic() - started
+        self.usage.calls += 1
+        return reply
+
+    def _next_turn_responses(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ModelTurn:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "input": self._input_items(messages),
+            # strict off: some tools have optional fields, which strict schemas forbid.
+            "tools": [{"type": "function", **tool, "strict": False} for tool in tools],
+            "store": False,
+        }
+        if self.temperature is not None:
+            payload["temperature"] = self.temperature
+        if self.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.reasoning_effort}
+        reply = self._post("/responses", payload)
+        usage = reply.get("usage") or {}
+        self.usage.prompt_tokens += int(usage.get("input_tokens") or 0)
+        self.usage.completion_tokens += int(usage.get("output_tokens") or 0)
+        if reply.get("error"):
+            raise BackendError(f"openai error: {str(reply['error'])[:300]}")
+        texts: list[str] = []
+        calls: list[ToolCall] = []
+        for item in reply.get("output") or []:
+            kind = item.get("type")
+            if kind == "message":
+                for part in item.get("content") or []:
+                    if part.get("type") == "output_text":
+                        texts.append(part.get("text", ""))
+            elif kind == "function_call":
+                calls.append(ToolCall(
+                    item.get("call_id") or item.get("id", ""),
+                    str(item.get("name", "")),
+                    _parse_arguments(item.get("arguments")),
+                ))
+        return ModelTurn("\n".join(t for t in texts if t), tuple(calls))
+
+    def next_turn(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelTurn:
+        self.usage.check()
+        if not os.environ.get("OPENAI_API_KEY"):
+            raise BackendError("OPENAI_API_KEY is not set")
+        if self.api == "responses":
+            return self._next_turn_responses(messages, tools)
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": self._messages(messages),
@@ -276,12 +365,7 @@ class OpenAIBackend:
             payload["reasoning_effort"] = self.reasoning_effort
         if self.seed is not None:
             payload["seed"] = self.seed
-        started = time.monotonic()
-        reply = self._transport(
-            f"{self.base_url}/chat/completions", payload, {"Authorization": f"Bearer {key}"}
-        )
-        self.usage.seconds += time.monotonic() - started
-        self.usage.calls += 1
+        reply = self._post("/chat/completions", payload)
         usage = reply.get("usage") or {}
         self.usage.prompt_tokens += int(usage.get("prompt_tokens") or 0)
         self.usage.completion_tokens += int(usage.get("completion_tokens") or 0)
