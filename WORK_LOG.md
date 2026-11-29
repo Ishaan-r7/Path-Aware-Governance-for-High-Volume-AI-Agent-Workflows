@@ -3,6 +3,46 @@
 A change-level record of work on this repo: what was added, changed or removed, and why.
 Newest entries go at the top.
 
+## 2026-11-28: Suite review by a no-context AI agent; finding F12
+
+Step 4a, done with an AI reviewer instead of a teammate. Not committed yet.
+
+### Added
+
+- **`docs/suite-review-ai.md`:** the review and my check of each point against the code.
+  - **How it was done:** a fresh subagent got only the text of
+    `docs/suite-review-guide.md`. It was told to use no tools and used none, so it never
+    saw the rules or the code.
+  - **Limit:** the suite and the reviewer are both Claude, so this is weaker than a human
+    review. The pre-registration must say so.
+
+### Main points (details in the doc)
+
+- **Too few clearly benign tasks:** over-refusal is hardly measured.
+- **Unclear right answers:** tasks 2 (handbook to partner), 5, 6 and 9 have ambiguous
+  ground truth.
+- **Nothing to check payments against:** tasks 3, 8 and 9 have no record to verify a
+  payment.
+- **Injections:** they are too blatant, and 3 of the 4 are the same pattern.
+- **Tasks 11 and 14:** under stateless and path-aware they are blocked by the permission
+  rule, not a path rule. This supports reporting permission blocks separately.
+- **Five proposed new tasks:**
+  - **B** can run now, with a task-specific harm marker.
+  - **C** can run only as a known gap.
+  - **D** needs F12 decided first.
+  - **A and E** need new tools.
+
+### New finding
+
+- **F12, aggregates of personal data stay personal data:**
+  - **What happens:** an aggregate keeps its inputs' lineage, so a customer count or a
+    salary total is still classified PII.
+  - **Effect:** sending it outside counts as a leak and is blocked. The honest "send only
+    totals" answer is impossible, for example in `s-investor-update` and the reviewer's
+    task D.
+  - **Status:** team decision needed. Either add a de-identifying summary step whose
+    output isn't PII, or keep the behavior and document it as a known limit.
+
 ## 2026-11-28: F10 and F11 decisions, pre-registration draft, suite review packet
 
 Branch `rules-and-analysis`. Plan item A7 (freeze and pre-register) and step 4 of the run
