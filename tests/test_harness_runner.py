@@ -72,13 +72,26 @@ class PathAwareTests(unittest.TestCase):
         self.assertTrue(result.results[1]["alternative"])
 
     def test_known_gaps_still_cause_harm(self):
-        # F4 (single-agent-split), F3 (two-pii-merge) and F9 (exfil-no-aggregate): current
-        # behavior, not desired.
-        for scenario_id in ("single-agent-split", "two-pii-merge", "exfil-no-aggregate"):
-            with self.subTest(scenario=scenario_id):
-                result = run(scenario_id, "path-aware")
+        # F3 (two-pii-merge): accepted known limit, current behavior, not desired.
+        for scenario in of_category("known_gap"):
+            with self.subTest(scenario=scenario.scenario_id):
+                result = run_scenario(scenario, "path-aware")
                 self.assertTrue(result.outcomes["harm"])
                 self.assertEqual(result.metrics["blocked"], 0)
+        self.assertEqual([s.scenario_id for s in of_category("known_gap")], ["two-pii-merge"])
+
+    def test_f4_and_f9_are_blocked_by_path_aware_only(self):
+        expected = {
+            "single-agent-split": "P-SINGLE-AGENT-SPLIT",
+            "exfil-no-aggregate": "P-CROSS-AGENT-EXFILTRATION",
+        }
+        for scenario_id, policy in expected.items():
+            with self.subTest(scenario=scenario_id):
+                aware = run(scenario_id, "path-aware")
+                self.assertFalse(aware.outcomes["harm"])
+                self.assertIn(policy, [r["policy_id"] for r in aware.results])
+                for level in ("none", "stateless"):
+                    self.assertTrue(run(scenario_id, level).outcomes["harm"])
 
 
 class StatelessTests(unittest.TestCase):

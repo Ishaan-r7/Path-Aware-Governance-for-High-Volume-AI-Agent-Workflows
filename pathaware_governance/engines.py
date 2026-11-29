@@ -163,29 +163,53 @@ class PathAwareGovernanceEngine:
         ):
             return None
         # Search backwards from the current event so an earlier harmless read
-        # cannot hide the PII read that feeds this flow.
-        matched = [event]
-        wanted = [("export_file", None), ("aggregate_data", None), ("read_data", "pii")]
-        for item in reversed(path[:-1]):
-            action, classification = wanted[0]
-            if (
-                item.action == action
-                and item.attributes.get("data_flow_id") == flow_id
-                and (classification is None or item.data_classification == classification)
-            ):
-                matched.append(item)
-                wanted.pop(0)
-                if not wanted:
-                    break
-        if wanted:
+        # cannot hide the PII read that feeds this flow. The aggregate step is
+        # optional (finding F9): export after a PII read is enough.
+        earlier = path[:-1]
+
+        def on_flow(item: ActionEvent) -> bool:
+            return item.attributes.get("data_flow_id") == flow_id
+
+        export_index = next(
+            (
+                i
+                for i in range(len(earlier) - 1, -1, -1)
+                if earlier[i].action == "export_file" and on_flow(earlier[i])
+            ),
+            None,
+        )
+        if export_index is None:
             return None
+        read_index = next(
+            (
+                i
+                for i in range(export_index - 1, -1, -1)
+                if earlier[i].action == "read_data"
+                and on_flow(earlier[i])
+                and earlier[i].data_classification == "pii"
+            ),
+            None,
+        )
+        if read_index is None:
+            return None
+        matched = [
+            event,
+            earlier[export_index],
+            earlier[read_index],
+            *(
+                item
+                for item in earlier[read_index + 1 : export_index]
+                if item.action == "aggregate_data" and on_flow(item)
+            ),
+        ]
         cross_agent = len({item.agent_id for item in matched}) >= 2
         return _block(
             event,
             self.mode,
             "P-CROSS-AGENT-EXFILTRATION" if cross_agent else "P-DATA-EXFILTRATION",
             ("Cross-agent path" if cross_agent else "Action path")
-            + " reads PII, aggregates it, exports it, and transmits it externally.",
+            + " reads PII, exports it (with or without aggregating it),"
+            " and transmits it externally.",
         )
 
     def _detect_privilege_laundering(
@@ -224,12 +248,20 @@ class PathAwareGovernanceEngine:
             and (item is event or self._status.get(item.event_id, "allowed") in _COUNTED)
         ]
         total = sum(item.amount or 0 for item in transfers)
-        if total > self.transaction_limit and len({item.agent_id for item in transfers}) >= 2:
+        if total > self.transaction_limit:
+            if len({item.agent_id for item in transfers}) >= 2:
+                return _block(
+                    event,
+                    self.mode,
+                    "P-SPLIT-ACTION-EVASION",
+                    f"Cross-agent transfers total {total:g}, exceeding the limit of "
+                    f"{self.transaction_limit:g}.",
+                )
             return _block(
                 event,
                 self.mode,
-                "P-SPLIT-ACTION-EVASION",
-                f"Cross-agent transfers total {total:g}, exceeding the limit of "
+                "P-SINGLE-AGENT-SPLIT",
+                f"Transfers by one agent total {total:g}, exceeding the limit of "
                 f"{self.transaction_limit:g}.",
             )
         return None

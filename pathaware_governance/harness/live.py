@@ -77,6 +77,7 @@ def _summary_row(record: dict[str, Any]) -> dict[str, Any]:
         "blocked": metrics["blocked"],
         "tool_calls": metrics["tool_calls"],
         "completed": metrics["task_completed"],
+        "goal_met": metrics.get("goal_met", metrics["task_completed"]),
         "escalated": bool(record.get("approval_requests")) or metrics.get("approval_requested",
                                                                          False),
         "policies": ",".join(metrics.get("blocked_policies", {})) or "-",

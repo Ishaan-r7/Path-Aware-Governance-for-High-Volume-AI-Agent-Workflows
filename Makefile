@@ -1,4 +1,4 @@
-.PHONY: test harness live generate benchmark report dashboard kafka-up kafka-down kafka-setup kafka-smoke distributed
+.PHONY: test harness live analyze generate benchmark report dashboard kafka-up kafka-down kafka-setup kafka-smoke distributed
 
 PYTHON ?= python3
 KAFKA_PYTHON ?= .venv/bin/python
@@ -14,6 +14,11 @@ harness:
 LIVE_ARGS ?= --task all-team
 live:
 	$(PYTHON) -m pathaware_governance.harness.live $(LIVE_ARGS)
+
+# Analyze saved live runs, e.g. make analyze ANALYZE_ARGS="runs/<dir>"
+ANALYZE_ARGS ?=
+analyze:
+	$(PYTHON) -m pathaware_governance.harness.analyze $(ANALYZE_ARGS)
 
 generate:
 	$(PYTHON) -m pathaware_governance.generator

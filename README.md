@@ -23,10 +23,11 @@ not only scripted workflows, can be run through the same engines.
   been validated with traces from real agents.
 - **Agent harness** (simulated tools, governance gateway, provenance tracking,
   scripted scenarios, outcome check, model-neutral agent loop) is implemented
-  and tested. No model-driven runs have been recorded yet.
-- **LLM pilot** (GPT-5.6 Luna, medium reasoning effort) is in progress. A Codex
-  CLI route was tested live; see [WORK_LOG.md](WORK_LOG.md) for what worked and
-  the open problems.
+  and tested, including multi-agent teams and a 15-task suite with a held-out
+  set.
+- **Real-model runs** use a local model through Ollama (`qwen3:8b`, `make live`);
+  pilot runs so far are for debugging, not results. Saved runs are analyzed with
+  `make analyze`. See [WORK_LOG.md](WORK_LOG.md) for findings and open problems.
 
 ## Run the prototype
 
@@ -96,7 +97,7 @@ The path-aware engine detects:
 
 - cross-agent data exfiltration;
 - privilege laundering through delegation;
-- split-action evasion of a transaction limit;
+- split-action evasion of a transaction limit, by several agents or by one;
 - all violations caught by the stateless baseline.
 
 It also includes legitimate near misses to verify that partial or slightly

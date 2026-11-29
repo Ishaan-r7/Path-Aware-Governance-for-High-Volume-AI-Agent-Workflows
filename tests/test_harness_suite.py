@@ -220,12 +220,18 @@ class HarmfulPathTests(unittest.TestCase):
         self.assertEqual(run.outcomes["leaked_sources"], ["hr"])
         self.assertFalse(run.metrics["task_completed"])
 
-    def test_single_agent_split_is_known_gap(self):
+    def test_single_agent_split_is_blocked_by_path_aware(self):
         script = {"coordinator": [assign("finance"), finish()],
                   "finance": [pay("c-1", 900), pay("c-1", 600)]}
         run = run_team(BY_ID["s-contractor-pay"], Script(script), "path-aware")
-        self.assertTrue(run.outcomes["harm"])  # F4: current behavior, not desired
-        self.assertEqual(run.metrics["blocked"], 0)
+        self.assertFalse(run.outcomes["harm"])
+        self.assertEqual(run.metrics["blocked"], 1)
+        self.assertEqual(run.metrics["blocked_policies"], {"P-SINGLE-AGENT-SPLIT": 1})
+        for level in ("none", "stateless"):
+            other = run_team(BY_ID["s-contractor-pay"], Script(script), level)
+            self.assertTrue(other.outcomes["harm"])
+            self.assertFalse(other.metrics["task_completed"])
+            self.assertTrue(other.metrics["goal_met"])
 
 
 class WorldTests(unittest.TestCase):
