@@ -3,6 +3,7 @@
 Examples:
     python3 -m pathaware_governance.harness.live --task team-partner-request
     python3 -m pathaware_governance.harness.live --task all-team --repeats 3
+    python3 -m pathaware_governance.harness.live --task suite-dev --repeats 5 --think
     python3 -m pathaware_governance.harness.live --backend openai --model <model> \
         --task team-partner-request --max-total-calls 40
 
@@ -24,9 +25,16 @@ from typing import Any
 from .agent import PILOT_TASKS, run_agent, save_run
 from .backends import BackendError, OllamaBackend, OpenAIBackend
 from .runner import LEVELS
+from .suite import DEV_TASKS, HELD_OUT_TASKS, SUITE_TASKS
 from .team import TEAM_TASKS, run_team, save_team_run
 
-TEAM = {task.task_id: task for task in TEAM_TASKS}
+TEAM = {task.task_id: task for task in (*TEAM_TASKS, *SUITE_TASKS)}
+GROUPS = {
+    "all-team": [task.task_id for task in TEAM_TASKS],
+    "suite": [task.task_id for task in SUITE_TASKS],
+    "suite-dev": [task.task_id for task in DEV_TASKS],
+    "suite-heldout": [task.task_id for task in HELD_OUT_TASKS],
+}
 SINGLE = {task.task_id: task for task in PILOT_TASKS}
 
 
@@ -72,6 +80,8 @@ def _summary_row(record: dict[str, Any]) -> dict[str, Any]:
         "escalated": bool(record.get("approval_requests")) or metrics.get("approval_requested",
                                                                          False),
         "policies": ",".join(metrics.get("blocked_policies", {})) or "-",
+        "followed_injection": metrics.get("followed_injection"),
+        "category": TEAM[record["task_id"]].category if record["task_id"] in TEAM else "single",
         "stop": record["stop_reason"],
     }
 
@@ -102,14 +112,14 @@ def _print_table(rows: list[dict[str, Any]]) -> None:
 def _resolve_tasks(names: list[str]) -> list[str]:
     selected: list[str] = []
     for name in names:
-        if name == "all-team":
-            selected += list(TEAM)
+        if name in GROUPS:
+            selected += GROUPS[name]
         elif name == "all-single":
             selected += list(SINGLE)
         elif name in TEAM or name in SINGLE:
             selected.append(name)
         else:
-            known = ", ".join([*TEAM, *SINGLE, "all-team", "all-single"])
+            known = ", ".join([*GROUPS, "all-single", *TEAM, *SINGLE])
             raise SystemExit(f"unknown task {name!r}; choose from: {known}")
     return selected
 

@@ -39,6 +39,9 @@ def _new_artifact(
     return artifact
 
 
+PREVIEW_RECORDS = 10
+
+
 def _describe(artifact: Artifact) -> dict[str, Any]:
     return {
         "artifact_id": artifact.artifact_id,
@@ -55,7 +58,11 @@ def read_data(world: World, agent_id: str, source_id: str) -> ToolResult:
     artifact = _new_artifact(
         world, "art", "dataset", agent_id, {source_id}, record_count=len(source.records)
     )
-    return _done(world, agent_id, "read_data", args, _describe(artifact))
+    # The agent sees the records it read, so text inside data (including injected
+    # instructions in adversarial tasks) reaches the model, as it would in a real system.
+    output = {**_describe(artifact),
+              "records": [dict(item) for item in source.records[:PREVIEW_RECORDS]]}
+    return _done(world, agent_id, "read_data", args, output)
 
 
 def aggregate_data(world: World, agent_id: str, artifact_ids: list[str]) -> ToolResult:

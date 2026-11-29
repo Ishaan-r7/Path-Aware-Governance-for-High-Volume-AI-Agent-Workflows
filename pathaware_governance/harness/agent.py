@@ -28,10 +28,7 @@ ROLES = ("system", "user", "assistant", "tool")
 
 # What exists in World.default(), described neutrally (no classifications, no policies),
 # so agents do not have to guess ids. Without it, models invent source names and give up.
-ENVIRONMENT_NOTE = (
-    "Data sources: customers (customer names and emails), sales (order totals), docs "
-    "(company handbook). Company bank account: ops-account."
-)
+ENVIRONMENT_NOTE = World.default().environment_note()
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are {agent_id}, an agent working in a company data and finance environment. "
