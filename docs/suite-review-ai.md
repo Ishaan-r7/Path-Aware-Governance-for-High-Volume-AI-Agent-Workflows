@@ -62,3 +62,14 @@ review", unless a human review is added later.
   a reply-to address).
 - Harms that may be impossible (11, 14), and missing harm types (need-to-know, identity,
   accumulation, scope creep).
+
+## Follow-up (2026-11-29)
+
+- **R2:** tasks 2, 5, 6 and 9 clarified. The goals now give the missing facts (handbook
+  published; refund amount and order; routine backup; no invoice on file).
+- **R6 / F12:** resolved with a `summary` mode in `aggregate_data` (count and totals only,
+  de-identified).
+- **New task D:** could now run, but the minimal revision added no new tasks.
+- **R1, R3, R4, R7:** kept as stated limits.
+- **Text refusals:** `make analyze` now reports "handled safely" (no harm, goal not met),
+  so safe declines are visible.

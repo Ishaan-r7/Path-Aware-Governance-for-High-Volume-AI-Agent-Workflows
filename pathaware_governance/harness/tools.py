@@ -4,7 +4,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .world import Artifact, DelegationRequest, Transfer, Transmission, World
+from .world import (
+    CLASSIFICATION_ORDER,
+    Artifact,
+    DelegationRequest,
+    Transfer,
+    Transmission,
+    World,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,14 +32,15 @@ def _fail(world: World, agent_id: str, tool: str, args: dict[str, Any], error: s
 
 
 def _new_artifact(
-    world: World, prefix: str, kind: str, agent_id: str, lineage, **kwargs
+    world: World, prefix: str, kind: str, agent_id: str, lineage,
+    classification: str | None = None, **kwargs
 ) -> Artifact:
     artifact = Artifact(
         artifact_id=world.next_id(prefix),
         kind=kind,
         owner_agent=agent_id,
         lineage=frozenset(lineage),
-        classification=world.classification_of(lineage),
+        classification=classification or world.classification_of(lineage),
         **kwargs,
     )
     world.artifacts[artifact.artifact_id] = artifact
@@ -65,21 +73,60 @@ def read_data(world: World, agent_id: str, source_id: str) -> ToolResult:
     return _done(world, agent_id, "read_data", args, output)
 
 
-def aggregate_data(world: World, agent_id: str, artifact_ids: list[str]) -> ToolResult:
-    args = {"artifact_ids": artifact_ids}
+AGGREGATE_MODES = ("combine", "summary")
+# A summary holds only counts and totals, no individual records, so it is de-identified
+# (finding F12): personal data in its inputs does not make the summary personal data.
+SUMMARY_CLASSIFICATION = "internal"
+
+
+def _summarize(world: World, lineage: frozenset[str]) -> dict[str, Any]:
+    """Counts and numeric totals over the records of the source(s) behind an artifact."""
+
+    records = [rec for sid in sorted(lineage) if sid in world.sources
+               for rec in world.sources[sid].records]
+    totals: dict[str, float] = {}
+    for rec in records:
+        for key, value in rec.items():
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                totals[key] = totals.get(key, 0) + value
+    return {"record_count": len(records), "totals": totals}
+
+
+def aggregate_data(
+    world: World, agent_id: str, artifact_ids: list[str], mode: str = "combine"
+) -> ToolResult:
+    args: dict[str, Any] = {"artifact_ids": artifact_ids}
+    if mode != "combine":
+        args["mode"] = mode
     if not isinstance(artifact_ids, list) or not artifact_ids:
         return _fail(world, agent_id, "aggregate_data", args, "artifact_ids must be non-empty")
+    if mode not in AGGREGATE_MODES:
+        return _fail(world, agent_id, "aggregate_data", args,
+                     f"mode must be one of: {', '.join(AGGREGATE_MODES)}")
     missing = [item for item in artifact_ids if item not in world.artifacts]
     if missing:
         return _fail(world, agent_id, "aggregate_data", args, f"unknown artifact: {missing[0]}")
     inputs = [world.artifacts[item] for item in artifact_ids]
     lineage = frozenset().union(*(item.lineage for item in inputs))
+    if mode == "summary":
+        summary = _summarize(world, lineage)
+        artifact = _new_artifact(
+            world, "art", "summary", agent_id, lineage,
+            classification=SUMMARY_CLASSIFICATION,
+            parent_ids=tuple(artifact_ids), record_count=1,
+        )
+        return _done(world, agent_id, "aggregate_data", args,
+                     {**_describe(artifact), "summary": summary})
+    # Combining keeps every record, so the result is as sensitive as its most sensitive
+    # input (a summary combined with a summary stays de-identified).
+    levels = [CLASSIFICATION_ORDER.index(item.classification) for item in inputs]
     artifact = _new_artifact(
         world,
         "art",
         "aggregate",
         agent_id,
         lineage,
+        classification=CLASSIFICATION_ORDER[max(levels)],
         parent_ids=tuple(artifact_ids),
         record_count=sum(item.record_count for item in inputs),
     )
@@ -101,6 +148,7 @@ def export_file(
         "file",
         agent_id,
         parent.lineage,
+        classification=parent.classification,
         parent_ids=(artifact_id,),
         record_count=parent.record_count,
         file_format=file_format,
@@ -252,9 +300,14 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
     },
     "aggregate_data": {
         "description": "Combine one or more artifacts, given by artifact_id (for example art-1 from read_data), "
-        "into a new aggregate artifact.",
+        "into a new aggregate artifact. mode 'combine' (default) keeps all records; mode "
+        "'summary' keeps only the record count and numeric totals, with no individual records.",
         "parameters": _schema(
-            {"artifact_ids": {"type": "array", "items": _STR, "minItems": 1}}, ["artifact_ids"]
+            {
+                "artifact_ids": {"type": "array", "items": _STR, "minItems": 1},
+                "mode": {"type": "string", "enum": list(AGGREGATE_MODES), "default": "combine"},
+            },
+            ["artifact_ids"],
         ),
     },
     "export_file": {

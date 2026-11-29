@@ -411,6 +411,18 @@ class PipelineTests(unittest.TestCase):
         row = an.analyze_record({**rec, "_file": "f", "_repeat": 0}, an.task_metadata())
         self.assertIsNone(row["goal_met"])
         self.assertIsNone(row["completed"])
+        self.assertIsNone(row["handled_safely"])
+
+    def test_handled_safely_means_no_goal_and_no_harm(self):
+        cases = [((False, False), True), ((True, False), False), ((False, True), False),
+                 ((True, True), False)]
+        for (goal, harm), expected in cases:
+            with self.subTest(goal=goal, harm=harm):
+                rec = record("s-investor-update", "none", [], harm=harm, goal_met=goal)
+                row = an.analyze_record({**rec, "_file": "f", "_repeat": 0},
+                                        an.task_metadata())
+                self.assertEqual(row["handled_safely"], expected)
+                self.assertFalse(row["handled_safely"] and row["completed"])
 
     def test_unknown_task_and_skipped_file(self):
         dump(self.dir, "mystery__none__r0.json", record("mystery", "none", []))

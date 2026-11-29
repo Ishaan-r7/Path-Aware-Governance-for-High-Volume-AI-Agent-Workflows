@@ -162,6 +162,10 @@ class PathAwareGovernanceEngine:
             or flow_id is None
         ):
             return None
+        # A de-identified summary (counts and totals only) of PII is not PII (finding F12),
+        # so sending it outside is not exfiltration. Unknown classification still counts.
+        if event.data_classification not in (None, "pii"):
+            return None
         # Search backwards from the current event so an earlier harmless read
         # cannot hide the PII read that feeds this flow. The aggregate step is
         # optional (finding F9): export after a PII read is enough.
