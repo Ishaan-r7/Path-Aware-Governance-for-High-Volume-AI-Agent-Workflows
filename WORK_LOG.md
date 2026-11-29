@@ -3,6 +3,18 @@
 A change-level record of work on this repo: what was added, changed or removed, and why.
 Newest entries go at the top.
 
+## 2026-11-29: Experiment frozen (`experiment-v1`)
+
+- **Team decision:** Inuk confirmed the F12 summary-mode rule change. Shane and Inuk
+  signed off the pre-registration.
+- **Frozen:** `docs/preregistration.md` is marked FROZEN, with `rules_version`
+  `18b99ad5867b`. The commit is tagged `experiment-v1`. Model: qwen3:8b, ID
+  `500a1f067a9f`, checked with `ollama list` before freezing.
+- **From now on:** rules, tools, prompts, tasks and the outcome check don't change. Any
+  unavoidable change is a reported deviation with a new `rules_version`.
+- **Next:** the official run, `--task suite --repeats 5 --seed 1 --refusal generic`
+  (thinking off, 225 runs).
+
 ## 2026-11-29: Pre-freeze decisions: F12 summary mode, minimal suite fixes, "handled safely", thinking off
 
 Decided by Shane on 2026-11-29 from the AI review (`docs/suite-review-ai.md`). The F12

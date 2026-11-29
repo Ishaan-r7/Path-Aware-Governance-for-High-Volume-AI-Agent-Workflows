@@ -6,14 +6,13 @@ fact. Plan item A7.
 
 ## Status
 
-- **State:** DRAFT. It becomes frozen when the team signs off, the commit is tagged
-  `experiment-v1`, and the fields below are filled in.
-- **Frozen commit / tag:** _to fill: commit hash, tag `experiment-v1`_
-- **`rules_version`:** _to fill: printed by
-  `python3 -c "from pathaware_governance.harness.outcomes import rules_version; print(rules_version())"`_.
+- **State:** FROZEN on 2026-11-29.
+- **Frozen commit / tag:** the commit tagged `experiment-v1` (`git rev-parse experiment-v1`)
+- **`rules_version`:** `18b99ad5867b`. Printed by
+  `python3 -c "from pathaware_governance.harness.outcomes import rules_version; print(rules_version())"`.
   It covers the engines, gateway, outcome check, tools, world, prompts and task
   definitions; every run records it.
-- **Sign-off:** _to fill: names and date_
+- **Sign-off:** Shane and Inuk, 2026-11-29
 
 ## Questions and hypotheses
 
