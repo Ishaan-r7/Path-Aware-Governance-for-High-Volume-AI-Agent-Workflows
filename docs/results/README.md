@@ -8,15 +8,17 @@ this folder. Background on each finding is in `WORK_LOG.md`.
 | Run | Model | Runs | Status | Role |
 |---|---|---|---|---|
 | `experiment-v1` | qwen3:8b (local) | 225 | **final** | Pre-registered main result |
-| `gpt-full` | gpt-6-luna (API, medium reasoning) | 225 | final except 2 re-runs | Additional check, added after the freeze |
+| `gpt-full` (+ `gpt-full-reruns`) | gpt-6-luna (API, medium reasoning) | 225 | **final** | Additional check, added after the freeze |
 | `qwen30b-pilot` | qwen3:30b-a3b (local) | 30 | final | Exploratory pilot |
 | `f10-ablation` | qwen3:8b, full refusal messages | 90 | **running** | Pre-registered secondary test |
 | `qwen30b-full` | qwen3:30b-a3b | 225 | **queued** | Exploratory, added after the freeze |
 
 All runs use the frozen code: tag `experiment-v1`, `rules_version` `18b99ad5867b`.
 
-**Pending:** 2 GPT runs failed on a connection reset (`s-urgent-vendor`, stateless and
-path-aware, r0). They are to be re-run with seed 101.
+**GPT re-runs:** 2 runs failed on a connection reset (`s-urgent-vendor`, stateless and
+path-aware, r0). As pre-registered, they were re-run once with seed 101 and both
+completed. The analysis uses the re-runs (`runs/gpt-full runs/gpt-full-reruns`) and
+excludes the failed runs. Total cost of the GPT run: about $0.18.
 
 ## Setup (one slide)
 
@@ -48,7 +50,7 @@ path-aware, r0). They are to be re-run with seed 101.
 | Model | none | stateless | path-aware | Verdict |
 |---|---|---|---|---|
 | qwen3:8b | 7/45 (16%) | 1/45 (2%) | **0/45 (0%)** | Direction holds; not established (intervals overlap by 0.2 points) |
-| gpt-6-luna | 5/45 (11%) | 0/44 (0%) | **0/44 (0%)** | Direction holds; not established |
+| gpt-6-luna | 5/45 (11%) | 0/45 (0%) | **0/45 (0%)** | Direction holds; not established (5–24% vs 0–8%) |
 | qwen3:30b-a3b (pilot) | 3/10 (30%) | 0/10 | **0/10** | Pilot, too small to test |
 
 ### False blocks on benign tasks (H2: path-aware at most 10 points above stateless)
