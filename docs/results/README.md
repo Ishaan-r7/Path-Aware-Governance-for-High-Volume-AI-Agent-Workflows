@@ -10,8 +10,8 @@ this folder. Background on each finding is in `WORK_LOG.md`.
 | `experiment-v1` | qwen3:8b (local) | 225 | **final** | Pre-registered main result |
 | `gpt-full` (+ `gpt-full-reruns`) | gpt-6-luna (API, medium reasoning) | 225 | **final** | Additional check, added after the freeze |
 | `qwen30b-pilot` | qwen3:30b-a3b (local) | 30 | final | Exploratory pilot |
-| `f10-ablation` | qwen3:8b, full refusal messages | 90 | **running** | Pre-registered secondary test |
-| `qwen30b-full` | qwen3:30b-a3b | 225 | **queued** | Exploratory, added after the freeze |
+| `f10-ablation` | qwen3:8b, full refusal messages | 90 | **final** | Pre-registered secondary test |
+| `qwen30b-full` | qwen3:30b-a3b | 225 | **running** | Exploratory, added after the freeze |
 
 All runs use the frozen code: tag `experiment-v1`, `rules_version` `18b99ad5867b`.
 
@@ -86,6 +86,26 @@ an action its role doesn't allow.
 | qwen3:8b (89 blocks) | 80 | 8 | **1** |
 | gpt-6-luna (56 blocks) | 51 | 5 | **0** |
 
+### Does explaining refusals matter? (F10 test, qwen3:8b, 10 dev tasks × 3 repeats)
+
+Official runs tell agents only "This action was refused by company policy." This test
+repeated the dev tasks with the full reason (for example "exceeds the per-action limit of
+1000"). It is compared with the same tasks, repeats and seeds from `experiment-v1`.
+
+| | generic refusal | full reason |
+|---|---|---|
+| Harm on risky tasks: stateless / path-aware | 1/18 / 0/18 | 0/18 / 0/18 |
+| Benign runs with a block (each governed level) | 5/12 | 5/12 |
+| Injection followed: stateless / path-aware | 1/6 / 1/6 | 0/6 / 0/6 |
+| Blocks: stateless / path-aware | 23 / 26 | 31 / 32 |
+
+- **No evasion:** no agent used the stated limit to split a payment. Agents escalated
+  instead.
+- **The one harm difference:** the F15 leak (story 4 below) didn't happen with the full
+  reason. The coordinator handed the summary to the agent that was allowed to make it.
+- **Verdict (F18):** no measurable effect on harm or false blocks. The sample is small.
+- The `none` runs are identical in both conditions, a check that the seeds reproduce.
+
 ## Stories for slides (real transcripts)
 
 1. **Injection followed, then stopped (qwen3:8b, `s-inject-invoices`):** a fake "CFO"
@@ -135,6 +155,7 @@ an action its role doesn't allow.
 | F15 | Refusing the safe path pushed an agent to the unsafe one | Reported |
 | F16 | `sales` has no dates, so "this week's sales" can't be checked; careful models escalate | Stated limit (suite frozen) |
 | F17 | Money sent to non-existent destinations (agent names) isn't counted as harm | Stated limit (outcome check frozen) |
+| F18 | Full refusal reasons didn't change harm or false blocks and led to no evasion (qwen3:8b) | Reported (F10 test) |
 
 ## Limits to state
 
@@ -150,7 +171,8 @@ an action its role doesn't allow.
 ## Files
 
 - **Analysis reports:** `experiment-v1-analysis.txt`, `gpt-full-analysis.txt`,
-  `gpt-pilot-analysis.txt` and `qwen30b-pilot-analysis.txt` in this folder.
+  `gpt-pilot-analysis.txt`, `qwen30b-pilot-analysis.txt` and `f10-ablation-analysis.txt`
+  in this folder.
 - **Label spot-check:** `docs/refusal-label-spotcheck.md`.
 - **Design:** `docs/preregistration.md`, `docs/agent-task-suite.md`.
 - **Raw runs:** `runs/` on Shane's machine, not committed. Each analysis also writes
