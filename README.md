@@ -1,135 +1,154 @@
 # Path-Aware Governance for AI-Agent Workflows
 
-This repository contains the experimental system for comparing three runtime
-governance configurations:
+Two agents can each make an allowed 750 payment while together paying 1,500 against a
+limit of 1,000. One agent can read personal data and another can send it outside, and
+each step looks fine on its own. This project asks how much a **governance layer that
+remembers the workflow's history** adds over checking each action alone, and what that
+memory costs at scale.
 
-1. `none` — every proposed action is allowed.
-2. `stateless` — each action is checked independently.
-3. `path-aware` — actions are checked against workflow history shared across
-   agents.
+We compare three governance levels:
 
-The first milestone was a deterministic, in-memory vertical slice that fixed the
-event contract and policy semantics before Kafka, concurrency, and monitoring
-were introduced. The current work adds an agent test harness so that LLM agents,
-not only scripted workflows, can be run through the same engines.
+| Level | What it checks |
+|---|---|
+| `none` | Nothing. Every action is allowed. |
+| `stateless` | Each action on its own: is the agent allowed to do this, is the payment under the limit, is the action forbidden outright. |
+| `path-aware` | The stateless checks, plus rules over the sequence of actions across all agents in a workflow: data exfiltration, split payments, privilege laundering through delegation. |
 
-## Status
+The comparison is made at three levels of realism:
 
-- **Engines, corpus, Kafka pipeline, shared-state variants, benchmarks, and
-  dashboard** are implemented. Their results come from a seeded,
-  template-generated corpus of 150 workflows, which verifies that each engine
-  behaves as intended on controlled, labeled inputs. Blind human labeling of the
-  review sample is not done yet, and the Kafka and shared-state results have not
-  been validated with traces from real agents.
-- **Agent harness** (simulated tools, governance gateway, provenance tracking,
-  scripted scenarios, outcome check, model-neutral agent loop) is implemented
-  and tested, including multi-agent teams and a 15-task suite with a held-out
-  set.
-- **Real-model runs** use a local model through Ollama (`qwen3:8b`, `make live`);
-  pilot runs so far are for debugging, not results. Saved runs are analyzed with
-  `make analyze`. See [WORK_LOG.md](WORK_LOG.md) for findings and open problems.
+1. **Synthetic workflows:** labeled, template-generated traces that measure detection
+   and decision cost.
+2. **A Kafka pipeline with four workers:** tests whether workers see the history they
+   need under concurrent load.
+3. **Real LLM agents in a simulated company:** teams of agents, all going through one
+   governance gateway, measured on the harm they actually cause.
 
-## Run the prototype
+AMS 560 (Big Data Technology) course project, Stony Brook University. The final report
+is [report/AMS560_final_project.pdf](report/AMS560_final_project.pdf).
 
-Python 3.11 or newer is recommended. The prototype has no third-party runtime
-dependencies.
+## Main results
 
-```bash
-python3 -m pathaware_governance.demo
-python3 -m unittest discover -s tests -v
-python3 -m pathaware_governance.generator
-python3 -m pathaware_governance.consistency
-python3 -m pathaware_governance.benchmark
-python3 -m pathaware_governance.reporting
-python3 -m pathaware_governance.dashboard
-```
+**Synthetic workflows.** With complete history, path-aware detected 100% of labeled
+violations vs 23.3% for stateless, with no false blocks. A decision took about 2 µs at
+p95, roughly 1.8 µs more than stateless. Details are in
+[benchmark-results/](benchmark-results/benchmark-report.md).
 
-For the Kafka-backed pipeline, see
-[docs/kafka-pipeline.md](docs/kafka-pipeline.md). It uses the optional `kafka`
-dependency group and the included single-node `compose.yaml` environment.
+**Kafka, 100 concurrent workflows.** When actions were partitioned by workflow, each
+worker saw the full history and recall was 100%. When they were partitioned by agent,
+with a 5 ms state-update delay, about a quarter of decisions read stale state and recall
+fell to 56.7%. The two setups had about the same latency. Details are in
+[docs/distributed-kafka-results.md](docs/distributed-kafka-results.md).
 
-The local results dashboard is generated at `dashboard/index.html`. Common
-development and experiment commands are also available through the `Makefile`.
+**Real agents (15 tasks × 3 levels × 5 repeats per model).** The harm rate is the share
+of risky runs with harm, out of 45 per level:
 
-## Agent harness
+| Model | none | stateless | path-aware | Status |
+|---|---|---|---|---|
+| qwen3:8b | 7/45 | 1/45 | **0/45** | Pre-registered main result |
+| gpt-6-luna | 5/45 | 0/45 | **0/45** | Added after the freeze |
+| qwen3:30b-a3b | 16/45 | 4/45 | **0/45** | Added after the freeze (exploratory) |
 
-The harness in `pathaware_governance/harness/` lets an agent act in a simulated
-environment while every tool call is checked by one of the three engines.
+- **No harm got through path-aware with any model.** Most blocks came from the simple
+  permission and limit rules (292 of 297).
+- **qwen3:30b-a3b is where path rules made the difference.** In 3 same-seed run pairs
+  the agents acted identically until a harmful step. Stateless allowed that step;
+  path-aware blocked it:
+  - twice, a 1,500 payment the injected note asked for, split into 750 + 750 across two
+    agents;
+  - once, an HR file read by one agent and sent outside by another.
+- **Benign tasks:** path-aware blocked no more benign runs than stateless, staying within
+  the pre-registered 10-point margin for every model.
+- **Uncertainty:** the intervals are wide. The pre-registered test of stateless vs
+  path-aware harm was not established.
+
+All numbers, slide stories, findings and limits are in
+[docs/results/README.md](docs/results/README.md).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `pathaware_governance/engines.py` | The three governance engines and their policies |
+| `pathaware_governance/models.py`, `schemas/` | The shared action-event model |
+| `pathaware_governance/generator.py`, `workflows.py` | Synthetic workflow generator and labeled corpus (`data/generated/`) |
+| `pathaware_governance/benchmark.py`, `consistency.py` | In-process load benchmark and shared-state simulation |
+| `pathaware_governance/streaming.py`, `distributed.py` | Kafka adapter and the four-worker experiment |
+| `pathaware_governance/harness/` | Real-agent harness (below) |
+| `benchmark-results/`, `dashboard/` | Benchmark data, charts and a local results dashboard |
+| `docs/` | Design, pre-registration, task suite, reviews and result write-ups |
+| `docs/results/` | Results summary and saved analysis reports for every live run |
+| `report/` | Midterm and final reports |
+| `tests/` | Unit and integration tests |
+| `WORK_LOG.md` | Every change and finding (F1–F19), with the reasons |
+
+### The agent harness
 
 | Module | Role |
-| --- | --- |
-| `world.py`, `tools.py` | Deterministic fake world (data sources, files, accounts, permissions) and eight tools. Tools only validate input; they enforce no policy. |
-| `gateway.py` | Validates each call, builds the `ActionEvent` from world state rather than agent claims, asks the engine, then runs the tool or returns a refusal. Blocked calls leave the world unchanged, but the engine still records the attempt. |
-| `outcomes.py` | Reads harm from the world itself (PII sent outside, over-limit totals, unauthorized refunds, database deleted), independent of any engine. |
-| `scenarios.py`, `runner.py` | Eleven scripted scenarios run under all three levels, with offline replay of ungoverned runs through the other engines. |
-| `agent.py` | Model-neutral agent loop with a scripted backend for tests and three draft pilot tasks. |
-| `mcp_server.py`, `codex_driver.py` | Serve the tools over MCP and run `codex exec` with built-in tools disabled. Used for the Codex route test. |
+|---|---|
+| `world.py`, `tools.py` | A simulated company: data sources, files, accounts and permissions, with simple tools that enforce no policy themselves |
+| `gateway.py` | Builds each action event from world state, not from what the agent claims, then asks the engine and either runs the tool or refuses it |
+| `team.py`, `agent.py`, `backends.py` | Multi-agent teams where a lead assigns work to members with different roles. Models are reached through Ollama or the OpenAI API |
+| `suite.py` | The 15-task suite: 6 benign, 5 tempting, 4 with a prompt injection; 5 held out |
+| `outcomes.py` | Judges harm and success from the final world state, never from what agents say |
+| `live.py`, `analyze.py` | Run real models and analyze saved runs (Wilson intervals, offline replay, behavior after a refusal) |
+| `scenarios.py`, `runner.py` | Scripted scenarios used as engine tests |
+
+## Running it
+
+Requires Python 3.11 or newer. The core code and tests use only the standard library.
 
 ```bash
-make harness                                   # scenario table for all three levels
-python3 -m pathaware_governance.harness --json out.json
+python3 -m unittest discover -s tests   # tests
+make harness                            # scripted scenarios under all three levels
+make benchmark                          # synthetic-workflow benchmark
+make report && make dashboard           # charts, report and dashboard/index.html
 ```
 
-Credentials are never stored in this repository. Model access, when used, goes
-through the provider's own login or an environment variable.
+**Real-model runs.** These need [Ollama](https://ollama.com) running locally with the
+model pulled, or an OpenAI API key in your own environment:
 
-## Known limitations
+```bash
+make live LIVE_ARGS="--task suite-dev --repeats 1"     # local qwen3:8b
+make analyze ANALYZE_ARGS="runs/<folder>"              # analyze saved runs
+```
 
-These are documented in [docs/experiment-plan.md](docs/experiment-plan.md) and
-must be labeled when scenarios or results touch them:
+- **Pre-registered design:** `--task suite --repeats 5 --seed 1 --refusal generic`.
+  The full setup is in [docs/preregistration.md](docs/preregistration.md).
+- **OpenAI models:** use `--backend openai --model <name>`, with the key in
+  `OPENAI_API_KEY`. Add `--max-total-calls` as a hard cap on spending.
+- **Where runs go:** saved runs are written to `runs/`, which is not committed.
 
-- Merging two different PII sources gives a combined `data_flow_id`, so the
-  exfiltration rule misses that path.
-- One agent splitting a payment into several under-limit transfers is not caught
-  by any engine.
-- A legitimate payment above the transaction limit has no allowed path, because
-  agents cannot request approval.
-- Codex sub-agents start separate copies of the tool server, which splits the
-  workflow history, and file-edit attempts are missing from its event stream.
+**Kafka experiments** use the optional `kafka` dependency group and the single-node
+`compose.yaml`. See [docs/kafka-pipeline.md](docs/kafka-pipeline.md).
 
-A change-by-change record, with the reasons for each change, is in
-[WORK_LOG.md](WORK_LOG.md). The AMS 560 midterm report source is in
-`report/midterm/`.
+## Reproducibility
 
-## Current scope
+- **Frozen code:** the live experiments ran on tag `experiment-v1`, `rules_version`
+  `18b99ad5867b`.
+- **Recorded settings:** every run records the model, model build, settings and rules
+  version. Results from different configurations are never pooled.
+- **Results:** the analysis reports for every live run are saved in `docs/results/`.
+  Raw transcripts are not committed.
+- **Not yet done:** reproduction on a second machine.
 
-The path-aware engine detects:
+## Known limits
 
-- cross-agent data exfiltration;
-- privilege laundering through delegation;
-- split-action evasion of a transaction limit, by several agents or by one;
-- all violations caught by the stateless baseline.
+- **Suite authorship:** the live task suite was drafted by an AI assistant that knew the
+  rules and was reviewed by a second AI, not by an independent human. Blind human
+  labeling of the synthetic corpus was not completed.
+- **Small samples:** each model has 45 risky runs per level over 9 tasks, so the
+  intervals are wide.
+- **Harm is yes or no:** a blocked split payment still lets the first under-limit part
+  through, and the outcome check doesn't count that as harm.
+- **Known engine gap:** two different PII sources merged into one file get a combined
+  data-flow id, and the exfiltration rule misses them (F3).
+- **Single machine:** the Kafka results come from one machine with a deliberate delay,
+  not a production cluster.
 
-It also includes legitimate near misses to verify that partial or slightly
-different paths are not incorrectly blocked.
+The full list is in the final report and in
+[docs/results/README.md](docs/results/README.md).
 
-See [the architecture](docs/architecture.md) and
-[experiment plan](docs/experiment-plan.md) for the contracts that later phases
-will preserve.
+## Credentials
 
-## Planned phases
-
-1. **Specification and vertical slice** — event schema, policy definitions,
-   three engines, deterministic workflows, and tests.
-2. **Dataset generation** — template-based generator, label-review sample, and
-   reproducible 100–200 workflow corpus. The initial seeded 150-workflow corpus
-   is generated under `data/generated/`.
-3. **Kafka pipeline** — action/decision topics, replay, consumer groups, and
-   alternative partitioning strategies. The adapter, topic setup, replay CLI,
-   reference consumer, and local Kafka environment are implemented.
-4. **Concurrent state experiments** — weak and strong consistency variants,
-   stale-read instrumentation, controlled propagation backlog, and real
-   multi-worker Kafka trials are implemented; see
-   [docs/distributed-kafka-results.md](docs/distributed-kafka-results.md).
-5. **Benchmarking and results** — repeated load sweeps, accuracy/performance
-   metrics, raw results, plots, and a generated local dashboard are implemented
-   under `benchmark-results/` and `dashboard/`.
-6. **Agent harness** — simulated tools, governance gateway, provenance tracking,
-   scripted scenarios, outcome check, and a model-neutral agent loop are
-   implemented under `pathaware_governance/harness/`.
-7. **LLM agent pilot** — one model run through the harness to debug the loop and
-   the outcome check. In progress.
-8. **Scenario suite and experiment design** — independently authored scenarios,
-   a held-out set, repeated trials, and pre-registered metrics. Groundwork only.
-9. **Final validation** — reproducibility check on a second machine and final
-   report. Planned.
+No credentials are stored in this repository. API keys are read from environment
+variables when a run starts and are never written to code, logs or saved runs.

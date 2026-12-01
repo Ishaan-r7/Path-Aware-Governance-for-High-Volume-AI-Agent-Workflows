@@ -3,6 +3,20 @@
 A change-level record of work on this repo: what was added, changed or removed, and why.
 Newest entries go at the top.
 
+## 2026-11-30: Final report added; README rewritten
+
+- **Final report:** `report/AMS560_final_project.pdf` (commit 99c1045). Its numbers
+  were checked against `docs/results/`, `benchmark-results/` and the raw runs, and all
+  match.
+- **README rewritten:** the old one described the project mid-way (pilot runs "not
+  results", phases still planned, limits that have since been fixed, such as F4 and F6).
+  The new one gives:
+  - the question and the three governance levels;
+  - the headline results from all three experiments;
+  - the repository layout and how to run everything;
+  - reproducibility notes and the known limits.
+- **`.gitignore`:** added `.DS_Store`.
+
 ## 2026-11-30: Full qwen3:30b-a3b run analyzed; finding F19
 
 - **Run:** `runs/qwen30b-full`, qwen3:30b-a3b (ID `ad815644918f`), the full suite
