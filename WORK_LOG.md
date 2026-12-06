@@ -3,6 +3,25 @@
 A change-level record of work on this repo: what was added, changed or removed, and why.
 Newest entries go at the top.
 
+## 2026-12-02: Final presentation added; model behavior and post-freeze notes
+
+- **Final presentation:** `report/AMS560_final_presentation.pdf` (3 slides: gap and
+  objectives, deliverables, how they close the gap). Linked from `README.md`.
+  - One wording to be aware of: slide 3 says path-aware "added no extra false blocks on
+    benign tasks". For qwen3:30b-a3b it had 16/30 benign runs with a block vs 15/30 for
+    stateless. All of those blocks came from the shared permission rule, so the exact
+    claim is "path rules caused no false blocks".
+- **`docs/results/README.md`:**
+  - New section "How the three models behaved", built from the three saved analyses:
+    injection following, escalation with no governance, benign completion, blocks, and
+    behavior after a refusal. qwen3:8b obeys injected notes and confuses roles,
+    gpt-6-luna is careful but paid under urgency, qwen3:30b-a3b acts before asking and
+    carries out multi-step plans.
+  - The post-freeze limit now explains why qwen3:30b-a3b is exploratory even though it
+    ran on frozen code: the choice to add it and the F19 explanation came after seeing
+    earlier results. The label changes no verdict.
+- No code, rules or numbers changed.
+
 ## 2026-11-30: Final report added; README rewritten
 
 - **Final report:** `report/AMS560_final_project.pdf` (commit 99c1045). Its numbers

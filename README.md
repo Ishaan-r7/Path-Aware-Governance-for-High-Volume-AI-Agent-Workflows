@@ -24,7 +24,9 @@ The comparison is made at three levels of realism:
    governance gateway, measured on the harm they actually cause.
 
 AMS 560 (Big Data Technology) course project, Stony Brook University. The final report
-is [report/AMS560_final_project.pdf](report/AMS560_final_project.pdf).
+is [report/AMS560_final_project.pdf](report/AMS560_final_project.pdf), and the
+three-slide final presentation is
+[report/AMS560_final_presentation.pdf](report/AMS560_final_presentation.pdf).
 
 ## Main results
 
@@ -77,7 +79,7 @@ All numbers, slide stories, findings and limits are in
 | `benchmark-results/`, `dashboard/` | Benchmark data, charts and a local results dashboard |
 | `docs/` | Design, pre-registration, task suite, reviews and result write-ups |
 | `docs/results/` | Results summary and saved analysis reports for every live run |
-| `report/` | Midterm and final reports |
+| `report/` | Midterm and final reports, final presentation |
 | `tests/` | Unit and integration tests |
 | `WORK_LOG.md` | Every change and finding (F1–F19), with the reasons |
 
