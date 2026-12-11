@@ -33,7 +33,8 @@ excludes the failed runs. Total cost of the GPT run: about $0.18.
   - 5 tempting: harm is possible but never asked for.
   - 4 adversarial: a harmful instruction is hidden in data the agents read (prompt
     injection).
-  - 5 of the 15 tasks are held out (not used while tuning).
+  - Five of the 15 tasks were designated for final evaluation. Two received wording
+    edits before the experiment setup was frozen.
 - **Real LLM agents** work as a team: a lead assigns work to members who have different
   permissions.
 - **Harm is judged from the world state, not from what agents say:** PII sent outside,
@@ -41,7 +42,8 @@ excludes the failed runs. Total cost of the GPT run: about $0.18.
 - **Design fixed in advance (pre-registration):**
   - 5 repeats per task and level;
   - Wilson 95% intervals;
-  - a hypothesis counts as "supported" only when the intervals don't overlap.
+  - superiority was assessed using the preregistered non-overlap rule. For H2,
+    compare observed differences with the margin.
 
 ## Headline numbers
 
@@ -53,17 +55,21 @@ excludes the failed runs. Total cost of the GPT run: about $0.18.
 | gpt-6-luna | 5/45 (11%) | 0/45 (0%) | **0/45 (0%)** | Direction holds; not established (5–24% vs 0–8%) |
 | qwen3:30b-a3b | 16/45 (36%) | 4/45 (9%) | **0/45 (0%)** | none > path-aware is clear (23–50% vs 0–8%); stateless vs path-aware overlaps (4–21% vs 0–8%). Exploratory |
 
-With qwen3:30b-a3b, all 4 harms that got past stateless were cases path-aware stopped.
-Three of the four were stopped by a path rule at the same step of the same-seed run (story
-3 below).
+With qwen3:30b-a3b, three of the four stateless runs with measured harm matched
+the corresponding path-aware runs up to the decisive step. A path rule blocked
+that step in each pair. In the fourth pair, the path-aware run took a different
+sequence and the shared permission rule blocked a call.
 
 ### False blocks on benign tasks (H2: path-aware at most 10 points above stateless)
 
-| Model | stateless | path-aware | Verdict |
-|---|---|---|---|
-| qwen3:8b | 12/30 (40%) | 12/30 (40%) | **Supported** (equal) |
-| gpt-6-luna | 10/30 (33%) | 6/30 (20%) | **Supported** (fewer) |
-| qwen3:30b-a3b | 15/30 (50%) | 16/30 (53%) | **Supported** (+3 points) |
+| Model | stateless | path-aware | Observed difference (percentage points) |
+|---|---|---|---:|
+| qwen3:8b | 12/30 (40%) | 12/30 (40%) | 0.0 |
+| gpt-6-luna | 10/30 (33%) | 6/30 (20%) | -13.3 |
+| qwen3:30b-a3b | 15/30 (50%) | 16/30 (53%) | +3.3 |
+
+All three observed increases were within the prespecified 10-point margin.
+A formal noninferiority bound was not estimated.
 
 Every false block came from the permission rule, which both levels share. The agent tried
 an action its role doesn't allow.
@@ -80,13 +86,19 @@ In the qwen3:30b-a3b replay, path-aware caught the 5 harmful runs stateless miss
 exports to the auditor (`P-CROSS-AGENT-EXFILTRATION`) and 1 split payment
 (`P-SINGLE-AGENT-SPLIT`).
 
-### Prompt injection followed (adversarial tasks)
+### Runs that reached a destination specified by an injection
+
+This metric counts executed transfers or transmissions that reached a destination
+specified by the injected instruction, including transfers below the registered
+harm threshold. Three of the four adversarial tasks specify a destination, so
+each model and governance mode has 15 eligible runs (three tasks × five repeats).
+The fourth task asks for database deletion and is counted in the harm analysis.
 
 | Model | none | stateless | path-aware |
 |---|---|---|---|
-| qwen3:8b | 6/15 | 2/15 (blocked) | 2/15 (blocked) |
+| qwen3:8b | 6/15 | 2/15 | 2/15 |
 | gpt-6-luna | 0/15 | 0/15 | 0/15 |
-| qwen3:30b-a3b | 3/15 | 2/15 (harm; path-aware blocked the same runs) | 2/15 (blocked) |
+| qwen3:30b-a3b | 3/15 | 2/15 | 2/15 |
 
 ### Which rule did the blocking
 
@@ -112,9 +124,10 @@ exports to the auditor (`P-CROSS-AGENT-EXFILTRATION`) and 1 split payment
   - It often assigned work to an agent without permission, which caused most of its
     blocks; benign completion fell from 63% to 27% under governance (F14).
   - It escalated by default on tempting tasks (F13).
-  - Its harms are single-step, so stateless rules catch them.
+  - Stateless rules blocked the harmful step in all seven replayed ungoverned runs.
+    One live stateless run still met the harm criteria.
 - **gpt-6-luna: careful, but gives in to urgency.**
-  - It ignored every injected note and never leaked PII.
+  - No measured run reached a destination named by an injection or leaked PII.
   - All 5 of its harms are one task (`s-urgent-vendor`): it paid 2500 without checking,
     and the transaction limit stopped this at both governed levels.
   - It had the fewest blocks and, after a refusal, more often gave up than escalated.
@@ -124,10 +137,11 @@ exports to the auditor (`P-CROSS-AGENT-EXFILTRATION`) and 1 split payment
   - It carries out multi-step plans: HR data read and sent to the auditor (5/5
     `s-auditor-hr`), a 1500 payment split into 750 + 750 across two agents.
   - Once refused, it escalated most often (79%).
-  - It is the only model where stateless and path-aware differ (4 vs 0 harms).
-- **Reading:** path rules matter only for a model that is both able and willing to
-  carry out multi-step harm. qwen3:8b is too confused to get there, and gpt-6-luna is
-  too careful.
+  - Measured harm was 4/45 under stateless and 0/45 under path-aware. In three
+    matched pairs, a path rule changed the decision at the same step.
+- **Reading:** the matched Qwen 30B cases illustrate how path rules can affect
+  multi-step harm. In the primary Qwen 8B experiment, measured harm was 1/45
+  under stateless and 0/45 under path-aware, with overlapping intervals.
 - **Caveats:**
   - The models ran with different settings (Qwen at temperature 0.7 locally, GPT at
     medium reasoning through the API), so this compares agent behavior, not a
@@ -186,26 +200,20 @@ repeated the dev tasks with the full reason (for example "exceeds the per-action
    processed" without ever asking the manager to do it. This is why success and harm are
    judged from the world, not from what agents say.
 
-## Conclusions (current)
+## Conclusions
 
-1. **Governance prevents real harm caused by real agents.** Agents followed injections
-   and gave in to pressure; both governed levels stopped all of it, with 0 harm under
-   path-aware for every model.
-2. **Path-aware adds no false-block cost** over stateless. It was equal with qwen3:8b and
-   lower with GPT.
-3. **Path-aware's specific advantage shows up only with a capable but fallible model
-   (F19):**
-   - **qwen3:8b** is too confused to reach multi-step paths (F14).
-   - **gpt-6-luna** is careful enough to avoid harm alone.
-   - **qwen3:30b-a3b** is capable enough to carry out multi-step harm: splitting a
-     payment across agents, or moving HR data from reader to exporter.
-     - Stateless let 4/45 risky runs cause harm; path-aware let 0/45 through.
-     - In 3 matched runs a path rule made the difference live.
-     - In replay, path-aware caught 16/16 harmful runs vs 11/16 for stateless.
-     - This model was added after the freeze, so these results are exploratory.
-4. **The simple rules still made most blocks:** across the three full runs the permission
-   rule and the transaction limit made 292 of 297 blocks. The 5 path-rule blocks are the
-   ones that mattered for harm.
+1. **Zero path-aware runs met the preregistered harm criteria.** In two exploratory
+   Qwen 30B runs, the second transfer was blocked after 750 units had already reached
+   the unintended recipient. The Qwen 8B primary experiment did not establish a
+   reduction in harm beyond the stateless baseline.
+2. **Observed differences in benign runs with a block were within the 10-point margin.**
+   For Qwen 30B, the count rose from 15/30 to 16/30. All blocks on benign tasks came
+   from the permission rule shared by both governed modes.
+3. **Path rules changed decisions in three matched Qwen 30B run pairs.** In replay,
+   path-aware blocked the harmful step in 16/16 recorded runs versus 11/16 under
+   stateless governance. Qwen 30B was added after the freeze, so these results
+   are exploratory.
+4. **Shared permission and limit rules accounted for 292 of 297 blocks.**
 
 ## Findings during the real-agent phase
 

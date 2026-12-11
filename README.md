@@ -102,7 +102,9 @@ All numbers, slide stories, findings and limits are in
 
 | Version | Use it for |
 |---|---|
-| [`main`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/main) | Current submission, final PDF, and published results |
+| [`submission-v2`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/submission-v2) | Frozen final submission, including the final PDF and README |
+| [`submission-v1`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/submission-v1) | First submission snapshot |
+| [`main`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/main) | Latest repository documentation and artifacts |
 | [`experiment-v1`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/experiment-v1), commit [`c34cc2e`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/commit/c34cc2e2890b1ce8b478a2f6d7ad966fcaef68ab) | Frozen live-model code and suite, with rules version `18b99ad5867b` |
 | [`286526e`](https://github.com/Ishaan-r7/Path-Aware-Governance-for-High-Volume-AI-Agent-Workflows/tree/286526e5008294765e43b693ad1e40de45ca15a8) | Archived benchmark and live-model results snapshot cited by the report |
 
